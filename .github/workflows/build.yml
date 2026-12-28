@@ -43,11 +43,6 @@ jobs:
       - name: Test the mod in the game
         run: xvfb-run --auto-servernum gradle runClientGameTest --stacktrace
 
-      - name: TEMP print screenshots
-        if: ${{ !cancelled() }}
-        run: |
-          for f in build/run/clientGameTest/screenshots/*.png; do echo "IMG $(basename $f)"; base64 -w 20000 "$f"; echo "ENDIMG"; done
-
       - name: Upload screenshots and logs
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
