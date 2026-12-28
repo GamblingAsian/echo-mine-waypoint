@@ -125,7 +125,8 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		check("time of the move is saved", Math.abs(System.currentTimeMillis() - WaypointConfig.load().lastShift) < 30_000);
 		run("tp @a 2 12 -12 90 10");
 		context.waitTicks(5);
-		check("timer on the island: " + timer(), marker() == null && timer().get(1).matches("Moves in 3:[45]\\d"));
+		check("hidden on the next island", marker() == null);
+		until("timer counts down on the island", () -> timer().get(1).matches("Moves in 3:[45]\\d"));
 		context.takeScreenshot("timer-on-the-island");
 	}
 
