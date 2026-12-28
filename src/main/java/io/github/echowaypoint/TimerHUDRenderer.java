@@ -27,16 +27,20 @@ public final class TimerHUDRenderer implements HudElement {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		last = List.of();
-		WaypointConfig config = EchoWaypointClient.config;
-		// The settings screen shows it anywhere, so it can be moved outside the Echo Mine too.
-		boolean settings = Minecraft.getInstance().gui.screen() instanceof WaypointConfigScreen;
 
-		if (!config.timer || !EchoWaypointClient.inside && !settings) {
-			return;
+		// The settings screen draws it itself, on top of the blurred game.
+		if (EchoWaypointClient.inside && !(Minecraft.getInstance().gui.screen() instanceof WaypointConfigScreen)) {
+			extract(graphics);
 		}
+	}
 
-		last = lines(EchoWaypointClient.tracker, System.currentTimeMillis());
-		draw(graphics, config, last);
+	static void extract(GuiGraphicsExtractor graphics) {
+		WaypointConfig config = EchoWaypointClient.config;
+
+		if (config.timer) {
+			last = lines(EchoWaypointClient.tracker, System.currentTimeMillis());
+			draw(graphics, config, last);
+		}
 	}
 
 	private static List<String> lines(Tracker tracker, long now) {

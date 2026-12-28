@@ -57,6 +57,7 @@ public final class WaypointConfigScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 		graphics.text(font, "Drag the timer to move it. Esc saves.", width / 2 - 90, height - 202, 0xFFFFFFFF, true);
+		TimerHUDRenderer.extract(graphics);
 	}
 
 	@Override
