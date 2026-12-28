@@ -90,7 +90,7 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 	private void hidesOnArrival() {
 		run("tp @a 102 24 90 -90 10");
 		context.waitTicks(5);
-		check("gone on the island", marker() == null);
+		check("gone on the island, and no time because it was not announced", marker() == null && line() == null);
 		context.takeScreenshot("arrived");
 		run("tp @a 102 26 72 0 10");
 		context.waitTicks(30);
@@ -111,19 +111,26 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		until("waypoint moves to the next island", () -> marker() != null);
 		var marker = marker();
 		check("it names the island: " + marker, marker.name().equals("Echo 9") && marker.onIsland());
+		check("it shows the time left: " + marker.time(), marker.time().matches("3:5\\d"));
 		context.takeScreenshot("next-island");
 		until("its place is remembered", () -> EchoWaypointClient.config.islands.containsKey(9));
 		Box place = EchoWaypointClient.config.islands.get(9);
 		check("remembered place " + place, place.equals(ISLAND_9));
+		run("tp @a 152 24 90 -90 10");
+		until("the time is shown on the island", () -> line() != null);
+		check("time on the island: " + line(), marker() == null && line().matches("Echo 9 moves in 3:[45]\\d"));
+		context.takeScreenshot("time-on-the-island");
 		run("tellraw @a \"          Echo 12 is now active.\"");
 		fill(ISLAND_9, "minecraft:sculk");
 		until("an island out of sight is announced", () -> context.computeOnClient(client ->
 				EchoWaypointClient.tracker.unknownIsland(System.currentTimeMillis())) == 12);
 		context.waitTicks(3);
+		check("time without a place: " + line(), line().matches("Echo 12 is active for 3:5\\d\\. Get closer to find it\\."));
 		context.takeScreenshot("island-not-found-yet");
 	}
 
 	private void toggle() {
+		run("tp @a 102 24 90 -90 10");
 		fill(ISLAND_9, ECHO_SCULK);
 		until("waypoint is back", () -> marker() != null);
 		key(InputConstants.KEY_V);
@@ -145,6 +152,10 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 
 	private WaypointRenderer.Marker marker() {
 		return context.computeOnClient(client -> WaypointRenderer.last);
+	}
+
+	private String line() {
+		return context.computeOnClient(client -> WaypointRenderer.lastLine);
 	}
 
 	private int width() {

@@ -61,6 +61,8 @@ public final class CoreCheck {
 		tracker.scanned(EIGHT, all, now);
 		equal(tracker.target(), EIGHT);
 		equal(tracker.name(), "Echo Mine");
+		// Came before we were listening, so the time is not known.
+		equal(tracker.timeLeft(now), "");
 
 		// Hidden at the edge, still hidden after a few steps off, back after a fall.
 		tracker.moved(98, 30, 120);
@@ -77,7 +79,12 @@ public final class CoreCheck {
 
 		// It moves. The old blocks are still there at first and are not learned as island 9.
 		tracker.shifted(9, now += 1_000);
-		check(!tracker.scanned(EIGHT, all, now += 1_000) && tracker.target() == null);
+		equal(tracker.timeLeft(now), "4:00");
+		equal(tracker.timeLeft(now + 1), "4:00");
+		equal(tracker.timeLeft(now + 115_000), "2:05");
+		equal(tracker.timeLeft(now + 239_999), "0:01");
+		equal(tracker.timeLeft(now + 250_000), "0:00");
+		check(!tracker.scanned(EIGHT, all, now += 1_000) && tracker.target() == null && !tracker.arrived());
 		check(!tracker.scanned(NINE, all, now += 1_000));
 		equal(tracker.target(), NINE);
 		equal(tracker.name(), "Echo 9");
@@ -105,6 +112,7 @@ public final class CoreCheck {
 		// Found long after the last message: the old number is dropped and nothing is learned.
 		check(!tracker.scanned(TEN, all, now += 60_000));
 		equal(tracker.name(), "Echo Mine");
+		equal(tracker.timeLeft(now), "");
 		equal(known, Map.of(9, NINE));
 	}
 

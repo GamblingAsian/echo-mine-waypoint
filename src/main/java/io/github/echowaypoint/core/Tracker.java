@@ -11,8 +11,10 @@ public final class Tracker {
 	public static final long SETTLE_MS = 3_000;
 	/** An island first seen this soon after a message is the one the message named. */
 	private static final long NAMED_MS = 20_000;
-	/** An island is active for 4 minutes at most. */
-	private static final long ACTIVE_MS = 4 * 60_000 + 15_000;
+	/** The echo moves after 4 minutes, or sooner once 60% of the island is mined. */
+	private static final long STAY_MS = 4 * 60_000;
+	/** With some room for a late message, no island is active for longer than this. */
+	private static final long ACTIVE_MS = STAY_MS + 15_000;
 
 	/** Whether the player's game has the chunk at this place. */
 	public interface Loaded {
@@ -120,6 +122,22 @@ public final class Tracker {
 	/** The number of the active island if it was announced but its place is not known, otherwise 0. */
 	public int unknownIsland(long now) {
 		return island == null && now - shiftedAt >= SETTLE_MS ? number : 0;
+	}
+
+	/** Whether the player is on the active island. */
+	public boolean arrived() {
+		return arrived && island != null;
+	}
+
+	/** The longest the echo can still stay, such as "2:05". Empty if we did not hear when it came. */
+	public String timeLeft(long now) {
+		if (number == 0) {
+			return "";
+		}
+
+		// Rounded up, so that 0:00 means the time is over.
+		long seconds = Math.ceilDiv(Math.clamp(shiftedAt + STAY_MS - now, 0, STAY_MS), 1000L);
+		return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
 	}
 
 	public String name() {

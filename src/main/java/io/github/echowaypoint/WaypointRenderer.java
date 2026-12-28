@@ -13,17 +13,21 @@ public final class WaypointRenderer implements HudElement {
 	private static final int TEXT = 0xFFFFFFFF;
 	/** Space for the marker, the text above it and the hotbar below it. */
 	private static final int EDGE_X = 30;
-	private static final int EDGE_TOP = 36;
+	private static final int EDGE_TOP = 46;
 	private static final int EDGE_BOTTOM = 50;
 
 	/** Where the marker was last drawn, for the in-game test. Null when nothing was drawn. */
 	static Marker last;
 
-	record Marker(int x, int y, boolean onIsland, String name, String distance) { }
+	/** The line of text last drawn without a marker, for the in-game test. Null when nothing was drawn. */
+	static String lastLine;
+
+	record Marker(int x, int y, boolean onIsland, String name, String distance, String time) { }
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		last = null;
+		lastLine = null;
 		Minecraft client = Minecraft.getInstance();
 
 		if (!EchoWaypointClient.config.enabled || !EchoWaypointClient.inside || client.player == null) {
@@ -32,8 +36,10 @@ public final class WaypointRenderer implements HudElement {
 
 		Box island = EchoWaypointClient.tracker.target();
 
+		String time = EchoWaypointClient.tracker.timeLeft(System.currentTimeMillis());
+
 		if (island != null) {
-			last = place(client, island, graphics.guiWidth(), graphics.guiHeight());
+			last = place(client, island, time, graphics.guiWidth(), graphics.guiHeight());
 			draw(graphics, client.font, last);
 			return;
 		}
@@ -41,13 +47,19 @@ public final class WaypointRenderer implements HudElement {
 		int unknown = EchoWaypointClient.tracker.unknownIsland(System.currentTimeMillis());
 
 		if (unknown != 0) {
-			String text = "Echo " + unknown + " is active. Get closer to find it.";
-			graphics.text(client.font, text, (graphics.guiWidth() - client.font.width(text)) / 2, 60,
-					EchoWaypointClient.config.argb(), true);
+			line(graphics, client.font, "Echo " + unknown + " is active for " + time + ". Get closer to find it.");
+		} else if (EchoWaypointClient.tracker.arrived() && !time.isEmpty()) {
+			// The marker is gone on the island, but this is where the time matters most.
+			line(graphics, client.font, EchoWaypointClient.tracker.name() + " moves in " + time);
 		}
 	}
 
-	private static Marker place(Minecraft client, Box island, int width, int height) {
+	private static void line(GuiGraphicsExtractor graphics, Font font, String text) {
+		lastLine = text;
+		graphics.text(font, text, (graphics.guiWidth() - font.width(text)) / 2, 60, EchoWaypointClient.config.argb(), true);
+	}
+
+	private static Marker place(Minecraft client, Box island, String time, int width, int height) {
 		Vec3 target = new Vec3(island.centerX(), island.maxY() + 3, island.centerZ());
 		var camera = client.gameRenderer.mainCamera();
 		Vec3 toTarget = target.subtract(camera.position());
@@ -73,7 +85,7 @@ public final class WaypointRenderer implements HudElement {
 
 		int distance = (int) Math.round(island.distance(client.player.getX(), client.player.getZ()));
 		return new Marker((int) Math.round(width / 2.0 + x), (int) Math.round(height / 2.0 + y), onIsland,
-				EchoWaypointClient.tracker.name(), distance + "m");
+				EchoWaypointClient.tracker.name(), distance + "m", time);
 	}
 
 	private static void draw(GuiGraphicsExtractor graphics, Font font, Marker marker) {
@@ -85,8 +97,10 @@ public final class WaypointRenderer implements HudElement {
 		graphics.fill(-5, -5, 5, 5, EchoWaypointClient.config.argb());
 		graphics.fill(-2, -2, 2, 2, TEXT);
 		graphics.pose().popMatrix();
-		graphics.text(font, marker.name(), -font.width(marker.name()) / 2, -29, EchoWaypointClient.config.argb(), true);
-		graphics.text(font, marker.distance(), -font.width(marker.distance()) / 2, -19, TEXT, true);
+		int top = marker.time().isEmpty() ? -29 : -39;
+		graphics.text(font, marker.name(), -font.width(marker.name()) / 2, top, EchoWaypointClient.config.argb(), true);
+		graphics.text(font, marker.distance(), -font.width(marker.distance()) / 2, top + 10, TEXT, true);
+		graphics.text(font, marker.time(), -font.width(marker.time()) / 2, top + 20, TEXT, true);
 		graphics.pose().popMatrix();
 	}
 }
