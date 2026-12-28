@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "echowaypoint-gametest",
+  "version": "1.0.0",
+  "name": "Echo Mine Waypoint game tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["io.github.echowaypoint.EchoWaypointGameTest"]
+  },
+  "depends": { "echowaypoint": "*" }
+}

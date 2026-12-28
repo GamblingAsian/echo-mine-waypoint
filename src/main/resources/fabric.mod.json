@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "echowaypoint",
+  "version": "${version}",
+  "name": "Echo Mine Waypoint",
+  "description": "Points to the active Echo Mine island on Minebounds until you get there.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.echowaypoint.EchoWaypointClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
