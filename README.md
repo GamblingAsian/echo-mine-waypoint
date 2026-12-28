@@ -17,7 +17,7 @@ Fabric Loader 0.20.1+ and Fabric API for 26.4.1. Minecraft 26.4.1 needs Java 25.
 
 The key can be changed under **Options > Controls**. The color is `color` in `config/echowaypoint.json`.
 
-The waypoint also comes back if you fall or walk more than 16 blocks away from the active island.
+The waypoint only shows while you are down in the Echo Mine's cave. It also comes back if you fall or walk more than 16 blocks away from the active island.
 
 ## How it finds the island
 

@@ -26,7 +26,7 @@ public final class WaypointRenderer implements HudElement {
 		last = null;
 		Minecraft client = Minecraft.getInstance();
 
-		if (!EchoWaypointClient.config.enabled || client.player == null) {
+		if (!EchoWaypointClient.config.enabled || !EchoWaypointClient.inside || client.player == null) {
 			return;
 		}
 

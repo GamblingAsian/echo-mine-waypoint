@@ -33,6 +33,7 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			run("setblock 102 25 50 minecraft:stone");
 			run("setblock 102 25 72 minecraft:stone");
+			run("setblock 102 116 50 minecraft:stone");
 			run("tp @a 102 26 50 0 10");
 			context.waitTicks(40);
 			world.getConnection().waitForChunksRender();
@@ -129,9 +130,17 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		check("V hides it", marker() == null);
 		key(InputConstants.KEY_V);
 		check("V shows it again", marker() != null);
+		// As high as Wardenfall, right above the island.
+		run("tp @a 102 117 50 0 60");
+		context.waitTicks(30);
+		check("nothing above the Echo Mine", marker() == null);
+		context.takeScreenshot("above-the-mine");
+		run("tp @a 102 26 50 0 10");
+		context.waitTicks(30);
+		check("back in the Echo Mine", marker() != null);
 		run("tp @a 2000 100 2000");
 		context.waitTicks(40);
-		check("nothing outside the Echo Mine", marker() == null);
+		check("nothing far from the Echo Mine", marker() == null);
 	}
 
 	private WaypointRenderer.Marker marker() {

@@ -17,11 +17,14 @@ final class IslandScanner {
 	private static final int CENTER_Z = 59;
 	private static final int RADIUS = 256;
 	private static final int MAX_Y = 100;
+	// The cave floor is at about 23. Wardenfall and everything else above the cave is at 87 or higher.
+	private static final int CAVE_TOP = 80;
 
 	private IslandScanner() { }
 
-	static boolean near(double x, double z) {
-		return Math.abs(x - CENTER_X) <= RADIUS && Math.abs(z - CENTER_Z) <= RADIUS;
+	/** Whether this place is down in the cave. */
+	static boolean inCave(double x, double y, double z) {
+		return y <= CAVE_TOP && Math.abs(x - CENTER_X) <= RADIUS && Math.abs(z - CENTER_Z) <= RADIUS;
 	}
 
 	/** MineBounds shows Echo Sculk as an unpowered note block with note 8. Only the active island has it. */
