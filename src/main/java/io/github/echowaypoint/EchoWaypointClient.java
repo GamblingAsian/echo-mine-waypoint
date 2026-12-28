@@ -25,6 +25,8 @@ public final class EchoWaypointClient implements ClientModInitializer {
 
 	static WaypointConfig config;
 	static Tracker tracker;
+	/** Whether the player is in the Echo Mine. The waypoint is hidden everywhere else. */
+	static boolean inside;
 	private static ClientLevel level;
 	private static int ticks;
 
@@ -71,6 +73,7 @@ public final class EchoWaypointClient implements ClientModInitializer {
 		if (client.level != level) {
 			level = client.level;
 			tracker.reset();
+			inside = false;
 		}
 
 		if (client.player == null || level == null) {
@@ -82,8 +85,9 @@ public final class EchoWaypointClient implements ClientModInitializer {
 			AutoUpdater.notice = null;
 		}
 
-		if (!IslandScanner.near(client.player.getX(), client.player.getZ())) {
-			tracker.reset();
+		inside = IslandScanner.inCave(client.player.getX(), client.player.getY(), client.player.getZ());
+
+		if (!inside) {
 			return;
 		}
 
