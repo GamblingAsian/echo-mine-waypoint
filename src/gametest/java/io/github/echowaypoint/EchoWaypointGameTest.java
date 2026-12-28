@@ -45,6 +45,7 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 			appears();
 			hidesOnArrival();
 			shifts();
+			settings();
 			toggle();
 		}
 	}
@@ -60,10 +61,10 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 						InputConstants.KEY_N, InputConstants.KEY_I, InputConstants.KEY_B, InputConstants.KEY_Y)
 						.map(InputConstants.Type.KEYBOARD::getOrCreate))
 				.map(InputConstants.Key::getName).toList());
-		String ours = context.computeOnClient(client -> Arrays.stream(client.options.keyMappings)
-				.filter(key -> key.getName().equals("key.echowaypoint.toggle"))
-				.map(key -> key.getDefaultKey().getName()).findFirst().orElseThrow());
-		check("key " + ours + " is not in " + taken, !taken.contains(ours));
+		List<String> ours = context.computeOnClient(client -> Arrays.stream(client.options.keyMappings)
+				.filter(key -> key.getName().startsWith("key.echowaypoint."))
+				.map(key -> key.getDefaultKey().getName()).toList());
+		check("keys " + ours + " are not in " + taken, ours.size() == 2 && ours.stream().noneMatch(taken::contains));
 	}
 
 	private void appears() {
@@ -90,7 +91,8 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 	private void hidesOnArrival() {
 		run("tp @a 102 24 90 -90 10");
 		context.waitTicks(5);
-		check("gone on the island, and no time because it was not announced", marker() == null && line() == null);
+		check("gone on the island", marker() == null);
+		check("no time yet, because it was not announced", timer().equals(List.of("Starts at the next shift")));
 		context.takeScreenshot("arrived");
 		run("tp @a 102 26 72 0 10");
 		context.waitTicks(30);
@@ -111,22 +113,37 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		until("waypoint moves to the next island", () -> marker() != null);
 		var marker = marker();
 		check("it names the island: " + marker, marker.name().equals("Echo 9") && marker.onIsland());
-		check("it shows the time left: " + marker.time(), marker.time().matches("3:5\\d"));
+		check("timer " + timer(), timer().size() == 2 && timer().get(0).equals("Echo 9 is active")
+				&& timer().get(1).matches("Moves in (3:5\\d|4:00)"));
 		context.takeScreenshot("next-island");
 		until("its place is remembered", () -> EchoWaypointClient.config.islands.containsKey(9));
 		Box place = EchoWaypointClient.config.islands.get(9);
 		check("remembered place " + place, place.equals(ISLAND_9));
 		run("tp @a 152 24 90 -90 10");
-		until("the time is shown on the island", () -> line() != null);
-		check("time on the island: " + line(), marker() == null && line().matches("Echo 9 moves in 3:[45]\\d"));
+		context.waitTicks(5);
+		check("timer on the island: " + timer(), marker() == null && timer().get(1).matches("Moves in 3:[45]\\d"));
 		context.takeScreenshot("time-on-the-island");
 		run("tellraw @a \"          Echo 12 is now active.\"");
 		fill(ISLAND_9, "minecraft:sculk");
 		until("an island out of sight is announced", () -> context.computeOnClient(client ->
 				EchoWaypointClient.tracker.unknownIsland(System.currentTimeMillis())) == 12);
 		context.waitTicks(3);
-		check("time without a place: " + line(), line().matches("Echo 12 is active for 3:5\\d\\. Get closer to find it\\."));
+		check("timer without a place: " + timer(), timer().get(0).equals("Echo 12 is active"));
 		context.takeScreenshot("island-not-found-yet");
+	}
+
+	private void settings() {
+		key(InputConstants.KEY_Z);
+		context.waitForScreen(WaypointConfigScreen.class);
+		WaypointConfig config = EchoWaypointClient.config;
+		drag(config.x + 10, config.y + 10, 210, 40);
+		check("timer dragged to " + config.x + "," + config.y, Math.abs(config.x - 200) <= 2 && Math.abs(config.y - 30) <= 2);
+		context.takeScreenshot("settings");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitForScreen(null);
+		check("position saved", WaypointConfig.load().x == config.x && WaypointConfig.load().y == config.y);
+		context.waitTicks(3);
+		context.takeScreenshot("timer-moved");
 	}
 
 	private void toggle() {
@@ -140,7 +157,7 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		// As high as Wardenfall, right above the island.
 		run("tp @a 102 117 50 0 60");
 		context.waitTicks(30);
-		check("nothing above the Echo Mine", marker() == null);
+		check("nothing above the Echo Mine", marker() == null && timer().isEmpty());
 		context.takeScreenshot("above-the-mine");
 		run("tp @a 102 26 50 0 10");
 		context.waitTicks(30);
@@ -154,8 +171,8 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		return context.computeOnClient(client -> WaypointRenderer.last);
 	}
 
-	private String line() {
-		return context.computeOnClient(client -> WaypointRenderer.lastLine);
+	private List<String> timer() {
+		return context.computeOnClient(client -> TimerHUDRenderer.last);
 	}
 
 	private int width() {
@@ -170,6 +187,20 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 	private void run(String command) {
 		world.getServer().runCommand(command);
 		context.waitTicks(2);
+	}
+
+	private void drag(double fromX, double fromY, double toX, double toY) {
+		double scale = context.computeOnClient(client -> (double) client.getWindow().getGuiScale());
+		context.getInput().setCursorPos(fromX * scale, fromY * scale);
+		context.waitTick();
+		context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTick();
+		context.getInput().setCursorPos((fromX + toX) / 2 * scale, (fromY + toY) / 2 * scale);
+		context.waitTick();
+		context.getInput().setCursorPos(toX * scale, toY * scale);
+		context.waitTick();
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTick();
 	}
 
 	private void key(int key) {

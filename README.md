@@ -1,8 +1,8 @@
 # Echo Mine Waypoint (Minecraft 26.4.1, Fabric)
 
 Points to the active island of the **Echo Mine** on Minebounds. The waypoint shows how far away the island
-is and how long it stays active, disappears when you get there, and comes back when the echo moves to
-another island.
+is, disappears when you get there, and comes back when the echo moves to another island. A small HUD timer
+counts down to the next move.
 
 ## Get the jar
 
@@ -14,17 +14,18 @@ Fabric Loader 0.20.1+ and Fabric API for 26.4.1. Minecraft 26.4.1 needs Java 25.
 | Action | How |
 | --- | --- |
 | Turn the waypoint on or off | `V` |
+| Settings and drag the timer to move it | `Z` |
 | Check for and download a new version | `/updateechowaypoint` |
 
-The key can be changed under **Options > Controls**. The color is `color` in `config/echowaypoint.json`.
+Both keys can be changed under **Options > Controls**. The color is `color` in `config/echowaypoint.json`.
 
 The waypoint only shows while you are down in the Echo Mine's cave. It also comes back if you fall or walk more than 16 blocks away from the active island.
 
-## Time left
+## Timer
 
-The countdown is the longest the echo can still stay: it moves after 4 minutes, or sooner once 60% of the
-island is mined. It starts at the chat message, so there is no countdown until you have been in the mine for
-one move. On the island itself it is a line of text at the top of the screen.
+The timer shows the longest the echo can still stay: it moves after 4 minutes, or sooner once 60% of the
+island is mined. It starts at the server's chat message, so after you enter the mine it waits for the next
+shift. It only shows in the Echo Mine.
 
 ## How it finds the island
 

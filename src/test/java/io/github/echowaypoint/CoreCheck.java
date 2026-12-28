@@ -84,7 +84,7 @@ public final class CoreCheck {
 		equal(tracker.timeLeft(now + 115_000), "2:05");
 		equal(tracker.timeLeft(now + 239_999), "0:01");
 		equal(tracker.timeLeft(now + 250_000), "0:00");
-		check(!tracker.scanned(EIGHT, all, now += 1_000) && tracker.target() == null && !tracker.arrived());
+		check(!tracker.scanned(EIGHT, all, now += 1_000) && tracker.target() == null);
 		check(!tracker.scanned(NINE, all, now += 1_000));
 		equal(tracker.target(), NINE);
 		equal(tracker.name(), "Echo 9");

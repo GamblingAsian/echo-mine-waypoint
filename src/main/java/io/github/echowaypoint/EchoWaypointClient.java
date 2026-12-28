@@ -39,9 +39,11 @@ public final class EchoWaypointClient implements ClientModInitializer {
 		AutoUpdater.start();
 
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("echowaypoint", "waypoint"), new WaypointRenderer());
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("echowaypoint", "timer"), new TimerHUDRenderer());
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("echowaypoint", "main"));
 		KeyMapping toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.echowaypoint.toggle", InputConstants.KEY_V, category));
+		KeyMapping settings = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.echowaypoint.settings", InputConstants.KEY_Z, category));
 
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			int island = overlay ? 0 : ShiftMessage.activeIsland(message.getString());
@@ -52,6 +54,10 @@ public final class EchoWaypointClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (settings.consumeClick()) {
+				client.gui.setScreen(new WaypointConfigScreen());
+			}
+
 			while (toggle.consumeClick()) {
 				config.enabled = !config.enabled;
 				config.save();

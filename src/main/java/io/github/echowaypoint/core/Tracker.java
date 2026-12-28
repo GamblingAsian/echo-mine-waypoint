@@ -124,11 +124,6 @@ public final class Tracker {
 		return island == null && now - shiftedAt >= SETTLE_MS ? number : 0;
 	}
 
-	/** Whether the player is on the active island. */
-	public boolean arrived() {
-		return arrived && island != null;
-	}
-
 	/** The longest the echo can still stay, such as "2:05". Empty if we did not hear when it came. */
 	public String timeLeft(long now) {
 		if (number == 0) {
