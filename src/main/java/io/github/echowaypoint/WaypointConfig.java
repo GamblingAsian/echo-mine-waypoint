@@ -2,12 +2,9 @@ package io.github.echowaypoint;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import io.github.echowaypoint.core.Box;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
-import java.util.TreeMap;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Saved to config/echowaypoint.json. */
@@ -23,8 +20,8 @@ public final class WaypointConfig {
 	public String highlightColor = "#4AD2FF";
 	// 0 is fully transparent.
 	public int panelOpacity = 0;
-	/** Where each island is, filled in as islands become active. */
-	public Map<Integer, Box> islands = new TreeMap<>();
+	/** When the server last said that the echo moved, in milliseconds since 1970. Written by the mod. */
+	public long lastShift = 0;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
@@ -38,7 +35,6 @@ public final class WaypointConfig {
 				WaypointConfig loaded = GSON.fromJson(Files.readString(path()), WaypointConfig.class);
 
 				if (loaded != null) {
-					loaded.islands = loaded.islands == null ? new TreeMap<>() : new TreeMap<>(loaded.islands);
 					return loaded;
 				}
 			} catch (IOException | RuntimeException e) {

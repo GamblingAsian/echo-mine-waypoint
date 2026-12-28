@@ -19,22 +19,24 @@ Fabric Loader 0.20.1+ and Fabric API for 26.4.1. Minecraft 26.4.1 needs Java 25.
 
 Both keys can be changed under **Options > Controls**. The color is `color` in `config/echowaypoint.json`.
 
-The waypoint only shows while you are down in the Echo Mine's cave. It also comes back if you fall or walk more than 16 blocks away from the active island.
+The waypoint only shows while you are down in the Echo Mine's cave. It comes back if you fall or walk more
+than 16 blocks away from the active island.
 
 ## Timer
 
-The timer shows the longest the echo can still stay: it moves after 4 minutes, or sooner once 60% of the
-island is mined. It starts at the server's chat message, so after you enter the mine it waits for the next
-shift. It only shows in the Echo Mine.
+The echo moves every 4 minutes. The timer starts at the server's chat message and counts on from there, also
+while you are away, so you need to be in the mine for one move first. A `~` means that it is counted on from
+an older message. The wiki says that the echo moves sooner when 60% of the island is mined; the timer can't
+see that coming, and is right again after the next message. It only shows in the Echo Mine.
 
 ## How it finds the island
 
 - The active island is the only one made of Echo Sculk, the bright blue block. The mod looks for that block
   in the part of the cave your game has loaded. MineBounds sends it as an unpowered note block with note 8
   (read from the server's resource pack on 2026-12-28). If that changes, update `IslandScanner.java`.
-- The chat message "Echo 9 is now active." gives the island its number. The mod remembers where each
-  numbered island is, so it can point to one that is too far away to see. An island that is far away and
-  has not been seen before gets a line of text until you are close enough.
+- The chat message "Echo 9 is now active." tells it at once which island is next.
+- The places of the 16 islands are in `Islands.java`. They follow a grid worked out from seven islands that
+  the mod found on Minebounds on 2026-12-28.
 
 It sends nothing to the Minecraft server.
 

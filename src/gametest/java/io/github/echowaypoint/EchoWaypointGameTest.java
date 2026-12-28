@@ -2,6 +2,7 @@ package io.github.echowaypoint;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.echowaypoint.core.Box;
+import io.github.echowaypoint.core.Islands;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -14,8 +15,13 @@ import net.minecraft.client.KeyMapping;
 /** Builds two islands where the Echo Mine is and moves the echo between them, with the server's own messages. */
 public final class EchoWaypointGameTest implements FabricClientGameTest {
 	private static final String ECHO_SCULK = "minecraft:note_block[note=8,instrument=harp,powered=false]";
-	private static final Box ISLAND_8 = new Box(90, 20, 80, 114, 23, 104);
-	private static final Box ISLAND_9 = new Box(140, 20, 80, 164, 23, 104);
+	/** Side by side in the row closest to the waystone. */
+	private static final Box ISLAND_13 = Islands.box(13);
+	private static final Box ISLAND_14 = Islands.box(14);
+	/** In the farthest row. */
+	private static final Box ISLAND_2 = Islands.box(2);
+	/** 30 blocks from island 14, looking at it. */
+	private static final String IN_FRONT = "tp @a 72 14 36 ";
 
 	private ClientGameTestContext context;
 	private TestSingleplayerContext world;
@@ -28,23 +34,24 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 			world = singleplayer;
 			run("gamemode creative @a");
 			run("time set night");
+			run("forceload add -20 -245 95 40");
+			context.waitTicks(40);
 			// Places to stand, so the player does not fall.
-			run("forceload add 80 40 170 110");
-			context.waitTicks(20);
-			run("setblock 102 25 50 minecraft:stone");
-			run("setblock 102 25 72 minecraft:stone");
-			run("setblock 102 116 50 minecraft:stone");
-			run("tp @a 102 26 50 0 10");
+			run("setblock 72 13 36 minecraft:stone");
+			run("setblock 72 13 15 minecraft:stone");
+			run("setblock 72 116 36 minecraft:stone");
+			run(IN_FRONT + "180 10");
 			context.waitTicks(40);
 			world.getConnection().waitForChunksRender();
-			fill(ISLAND_8, "minecraft:sculk");
-			fill(ISLAND_9, "minecraft:sculk");
+			fill(ISLAND_13, "minecraft:sculk");
+			fill(ISLAND_14, "minecraft:sculk");
 			context.waitTicks(40);
 			keys();
 			check("dark islands get no waypoint", marker() == null);
 			appears();
 			hidesOnArrival();
 			shifts();
+			farRow();
 			settings();
 			toggle();
 		}
@@ -68,68 +75,76 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 	}
 
 	private void appears() {
-		fill(ISLAND_8, ECHO_SCULK);
+		fill(ISLAND_14, ECHO_SCULK);
 		until("waypoint appears on the active island", () -> marker() != null);
 		var marker = marker();
 		check("it is in view, in the middle: " + marker, marker.onIsland() && Math.abs(marker.x() - width() / 2) < 15
-				&& marker.name().equals("Echo Mine") && marker.distance().equals("30m"));
+				&& marker.name().equals("Echo 14") && marker.distance().equals("30m"));
+		check("no time yet: " + timer(), timer().equals(List.of("Echo 14 is active", "Timer starts at the next move")));
 		context.takeScreenshot("active-island");
-		run("tp @a 102 26 50 90 10");
+		run(IN_FRONT + "-90 10");
 		context.waitTicks(5);
 		marker = marker();
 		check("island on the left: " + marker, !marker.onIsland() && marker.x() < width() / 4);
 		context.takeScreenshot("island-on-the-left");
-		run("tp @a 102 26 50 180 10");
+		run(IN_FRONT + "0 10");
 		context.waitTicks(5);
 		check("island behind: " + marker(), !marker().onIsland());
-		run("tp @a 102 26 50 -90 10");
+		run(IN_FRONT + "90 10");
 		context.waitTicks(5);
 		marker = marker();
 		check("island on the right: " + marker, !marker.onIsland() && marker.x() > width() * 3 / 4);
 	}
 
 	private void hidesOnArrival() {
-		run("tp @a 102 24 90 -90 10");
+		run("tp @a 72 12 -12 90 10");
 		context.waitTicks(5);
 		check("gone on the island", marker() == null);
-		check("no time yet, because it was not announced", timer().equals(List.of("Starts at the next shift")));
-		context.takeScreenshot("arrived");
-		run("tp @a 102 26 72 0 10");
+		run("tp @a 72 14 15 180 10");
 		context.waitTicks(30);
 		check("still gone 8 blocks away", marker() == null);
-		run("tp @a 102 26 50 0 10");
+		run(IN_FRONT + "180 10");
 		context.waitTicks(5);
 		check("back after leaving", marker() != null);
-		run("tp @a 102 24 90 -90 10");
+		run("tp @a 72 12 -12 90 10");
 		context.waitTicks(5);
 	}
 
 	private void shifts() {
-		fill(ISLAND_8, "minecraft:sculk");
-		fill(ISLAND_9, ECHO_SCULK);
+		fill(ISLAND_14, "minecraft:sculk");
+		fill(ISLAND_13, ECHO_SCULK);
 		run("tellraw @a \"          Echo Mine has shifted!\"");
-		run("tellraw @a \"          Echo 8 is now sealed, and\"");
-		run("tellraw @a \"          Echo 9 is now active.\"");
+		run("tellraw @a \"          Echo 14 is now sealed, and\"");
+		run("tellraw @a \"          Echo 13 is now active.\"");
 		until("waypoint moves to the next island", () -> marker() != null);
 		var marker = marker();
-		check("it names the island: " + marker, marker.name().equals("Echo 9") && marker.onIsland());
-		check("timer " + timer(), timer().size() == 2 && timer().get(0).equals("Echo 9 is active")
+		check("it names the island: " + marker, marker.name().equals("Echo 13") && marker.onIsland());
+		check("timer " + timer(), timer().size() == 2 && timer().get(0).equals("Echo 13 is active")
 				&& timer().get(1).matches("Moves in (3:5\\d|4:00)"));
 		context.takeScreenshot("next-island");
-		until("its place is remembered", () -> EchoWaypointClient.config.islands.containsKey(9));
-		Box place = EchoWaypointClient.config.islands.get(9);
-		check("remembered place " + place, place.equals(ISLAND_9));
-		run("tp @a 152 24 90 -90 10");
+		check("time of the move is saved", Math.abs(System.currentTimeMillis() - WaypointConfig.load().lastShift) < 30_000);
+		run("tp @a 2 12 -12 90 10");
 		context.waitTicks(5);
 		check("timer on the island: " + timer(), marker() == null && timer().get(1).matches("Moves in 3:[45]\\d"));
-		context.takeScreenshot("time-on-the-island");
-		run("tellraw @a \"          Echo 12 is now active.\"");
-		fill(ISLAND_9, "minecraft:sculk");
-		until("an island out of sight is announced", () -> context.computeOnClient(client ->
-				EchoWaypointClient.tracker.unknownIsland(System.currentTimeMillis())) == 12);
+		context.takeScreenshot("timer-on-the-island");
+	}
+
+	/** Version 1.1.0 did not work this far back in the cave. */
+	private void farRow() {
+		fill(ISLAND_13, "minecraft:sculk");
+		run("tellraw @a \"          Echo 2 is now active.\"");
 		context.waitTicks(3);
-		check("timer without a place: " + timer(), timer().get(0).equals("Echo 12 is active"));
-		context.takeScreenshot("island-not-found-yet");
+		check("points to a far island right away: " + marker(), marker() != null && marker().name().equals("Echo 2"));
+		run("setblock 72 13 -190 minecraft:stone");
+		run("tp @a 72 14 -190 180 10");
+		fill(ISLAND_2, ECHO_SCULK);
+		context.waitTicks(100);
+		check("still there up close: " + marker(), marker() == null || marker().name().equals("Echo 2"));
+		check("found by its blocks: " + timer(), timer().get(0).equals("Echo 2 is active"));
+		run("tp @a 72 12 -230 180 10");
+		context.waitTicks(30);
+		check("gone on the far island, with the timer: " + timer(), marker() == null && timer().size() == 2);
+		fill(ISLAND_2, "minecraft:sculk");
 	}
 
 	private void settings() {
@@ -147,24 +162,24 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 	}
 
 	private void toggle() {
-		run("tp @a 102 24 90 -90 10");
-		fill(ISLAND_9, ECHO_SCULK);
+		run(IN_FRONT + "180 10");
+		fill(ISLAND_14, ECHO_SCULK);
 		until("waypoint is back", () -> marker() != null);
 		key(InputConstants.KEY_V);
-		check("V hides it", marker() == null);
+		check("V hides it, but not the timer", marker() == null && !timer().isEmpty());
 		key(InputConstants.KEY_V);
 		check("V shows it again", marker() != null);
-		// As high as Wardenfall, right above the island.
-		run("tp @a 102 117 50 0 60");
+		// As high as Wardenfall, right above the cave.
+		run("tp @a 72 117 36 180 60");
 		context.waitTicks(30);
 		check("nothing above the Echo Mine", marker() == null && timer().isEmpty());
-		context.takeScreenshot("above-the-mine");
-		run("tp @a 102 26 50 0 10");
+		run(IN_FRONT + "180 10");
 		context.waitTicks(30);
-		check("back in the Echo Mine", marker() != null);
-		run("tp @a 2000 100 2000");
-		context.waitTicks(40);
-		check("nothing far from the Echo Mine", marker() == null);
+		check("back in the Echo Mine", marker() != null && !timer().isEmpty());
+		// The Warden's Sanctum.
+		run("tp @a 259 23 -116");
+		context.waitTicks(10);
+		check("nothing in the Warden's Sanctum", marker() == null && timer().isEmpty());
 	}
 
 	private WaypointRenderer.Marker marker() {
@@ -179,8 +194,9 @@ public final class EchoWaypointGameTest implements FabricClientGameTest {
 		return context.computeOnClient(client -> client.getWindow().getGuiScaledWidth());
 	}
 
+	/** The top layers are enough, and one command cannot fill a whole island. */
 	private void fill(Box box, String block) {
-		run("fill " + box.minX() + " " + box.minY() + " " + box.minZ() + " " + box.maxX() + " " + box.maxY() + " "
+		run("fill " + box.minX() + " " + (box.maxY() - 4) + " " + box.minZ() + " " + box.maxX() + " " + box.maxY() + " "
 				+ box.maxZ() + " " + block);
 	}
 

@@ -2,6 +2,7 @@ package io.github.echowaypoint;
 
 import io.github.echowaypoint.core.Box;
 import io.github.echowaypoint.core.IslandFinder;
+import io.github.echowaypoint.core.Islands;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.Blocks;
@@ -12,19 +13,15 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /** Looks for Echo Sculk in the cave of the Echo Mine. */
 final class IslandScanner {
-	// The Echo Mines waystone is at 107, 23, 59. All islands are in the cave around it.
-	private static final int CENTER_X = 107;
-	private static final int CENTER_Z = 59;
-	private static final int RADIUS = 256;
-	private static final int MAX_Y = 100;
-	// The cave floor is at about 23. Wardenfall and everything else above the cave is at 87 or higher.
-	private static final int CAVE_TOP = 80;
+	// The cave: the islands, and the floor between them and the waystone at 107, 23, 59. The Warden's Sanctum
+	// starts east of it, and Wardenfall and everything else above it is at height 87 or higher.
+	private static final Box CAVE = new Box(-45, -64, -270, 245, 80, 110);
 
 	private IslandScanner() { }
 
 	/** Whether this place is down in the cave. */
 	static boolean inCave(double x, double y, double z) {
-		return y <= CAVE_TOP && Math.abs(x - CENTER_X) <= RADIUS && Math.abs(z - CENTER_Z) <= RADIUS;
+		return CAVE.distance(x, z) == 0 && y <= CAVE.maxY();
 	}
 
 	/** MineBounds shows Echo Sculk as an unpowered note block with note 8. Only the active island has it. */
@@ -39,8 +36,8 @@ final class IslandScanner {
 	static Box scan(ClientLevel level) {
 		IslandFinder finder = new IslandFinder();
 
-		for (int chunkX = (CENTER_X - RADIUS) >> 4; chunkX <= (CENTER_X + RADIUS) >> 4; chunkX++) {
-			for (int chunkZ = (CENTER_Z - RADIUS) >> 4; chunkZ <= (CENTER_Z + RADIUS) >> 4; chunkZ++) {
+		for (int chunkX = Islands.ALL.minX() >> 4; chunkX <= Islands.ALL.maxX() >> 4; chunkX++) {
+			for (int chunkZ = Islands.ALL.minZ() >> 4; chunkZ <= Islands.ALL.maxZ() >> 4; chunkZ++) {
 				LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
 
 				if (chunk != null) {
@@ -59,7 +56,7 @@ final class IslandScanner {
 			int startY = chunk.getSectionYFromSectionIndex(i) << 4;
 
 			// maybeHas only reads the section's list of block types, so most sections cost almost nothing.
-			if (startY > MAX_Y || sections[i].hasOnlyAir() || !sections[i].maybeHas(IslandScanner::isEchoSculk)) {
+			if (startY > Islands.ALL.maxY() || sections[i].hasOnlyAir() || !sections[i].maybeHas(IslandScanner::isEchoSculk)) {
 				continue;
 			}
 

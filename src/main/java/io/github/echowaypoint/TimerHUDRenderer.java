@@ -1,6 +1,7 @@
 package io.github.echowaypoint;
 
 import io.github.echowaypoint.core.Tracker;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.Minecraft;
@@ -40,7 +41,14 @@ public final class TimerHUDRenderer implements HudElement {
 
 	private static List<String> lines(Tracker tracker, long now) {
 		String time = tracker.timeLeft(now);
-		return time.isEmpty() ? List.of("Starts at the next shift") : List.of(tracker.name() + " is active", "Moves in " + time);
+		List<String> lines = new ArrayList<>();
+
+		if (tracker.number() != 0) {
+			lines.add(tracker.name() + " is active");
+		}
+
+		lines.add(time.isEmpty() ? "Timer starts at the next move" : "Moves in " + time);
+		return lines;
 	}
 
 	/** Where the HUD is really drawn: a saved position past the edge is pulled back in. */

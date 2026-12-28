@@ -33,7 +33,7 @@ public final class EchoWaypointClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		config = WaypointConfig.load();
-		tracker = new Tracker(config.islands);
+		tracker = new Tracker(config.lastShift);
 
 		// Every launch, with no setting to turn it off. The result is shown once you join a world.
 		AutoUpdater.start();
@@ -49,7 +49,9 @@ public final class EchoWaypointClient implements ClientModInitializer {
 			int island = overlay ? 0 : ShiftMessage.activeIsland(message.getString());
 
 			if (island != 0) {
-				tracker.shifted(island, System.currentTimeMillis());
+				config.lastShift = System.currentTimeMillis();
+				config.save();
+				tracker.shifted(island, config.lastShift);
 			}
 		});
 
@@ -97,9 +99,8 @@ public final class EchoWaypointClient implements ClientModInitializer {
 			return;
 		}
 
-		if (++ticks % SCAN_TICKS == 0
-				&& tracker.scanned(IslandScanner.scan(level), (x, z) -> IslandScanner.loaded(level, x, z), System.currentTimeMillis())) {
-			config.save();
+		if (++ticks % SCAN_TICKS == 0) {
+			tracker.scanned(IslandScanner.scan(level), (x, z) -> IslandScanner.loaded(level, x, z), System.currentTimeMillis());
 		}
 
 		tracker.moved(client.player.getX(), client.player.getY(), client.player.getZ());
