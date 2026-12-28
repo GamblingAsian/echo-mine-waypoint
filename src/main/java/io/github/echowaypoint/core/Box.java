@@ -15,11 +15,6 @@ public record Box(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
 		return (minZ + maxZ + 1) / 2.0;
 	}
 
-	/** Whether both are the same island. Mining makes the found part smaller, but never moves it out. */
-	public boolean sameIsland(Box other) {
-		return distance(other.centerX(), other.centerZ()) <= 2 || other.distance(centerX(), centerZ()) <= 2;
-	}
-
 	/** Blocks to the nearest edge, ignoring height. 0 inside. */
 	public double distance(double x, double z) {
 		double dx = Math.max(0, Math.max(minX - x, x - (maxX + 1)));

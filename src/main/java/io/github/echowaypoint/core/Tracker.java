@@ -1,102 +1,93 @@
 package io.github.echowaypoint.core;
 
-import java.util.Map;
-
-/**
- * Decides where the waypoint points. The island is where Echo Sculk is seen. For an island too far away
- * to be seen, the place it had when its number was last announced is used.
- */
+/** Keeps the active island and when the echo moves on, from the server's messages and the Echo Sculk that is seen. */
 public final class Tracker {
 	/** Blocks of the old island may still be there for a moment after the message. */
 	public static final long SETTLE_MS = 3_000;
-	/** An island first seen this soon after a message is the one the message named. */
-	private static final long NAMED_MS = 20_000;
-	/** An island is active for 4 minutes at most. */
-	private static final long ACTIVE_MS = 4 * 60_000 + 15_000;
+	/**
+	 * Time between moves. In a game log with 18 moves over 2 hours and 44 minutes (2026-12-28), all came
+	 * 4 minutes apart plus about a fifth of a second. The wiki says that mining 60% of an island moves it sooner.
+	 */
+	static final long CYCLE_MS = 240_220;
+	/** After this long, a server restart is likely enough that the last message says nothing about the next move. */
+	private static final long FORGET_MS = 6 * 60 * 60_000L;
 
 	/** Whether the player's game has the chunk at this place. */
 	public interface Loaded {
 		boolean at(double x, double z);
 	}
 
-	/** Places of islands by number. Kept between sessions. */
-	private final Map<Integer, Box> known;
 	private Box island;
-	private long seenAt;
-	private Box previous;
 	private int number;
-	private long shiftedAt;
+	private long seenAt;
+	private int previous;
 	private boolean arrived;
+	/** When the last message came, or 0. */
+	private long shiftedAt;
 
-	public Tracker(Map<Integer, Box> known) {
-		this.known = known;
+	public Tracker(long shiftedAt) {
+		this.shiftedAt = shiftedAt;
 	}
 
+	/** Forgets the island, for example in another world. The time of the last move stays. */
 	public void reset() {
-		island = null;
-		previous = null;
-		number = 0;
-		arrived = false;
+		point(0, null);
+		previous = 0;
 	}
 
 	/** The server announced a new active island. */
 	public void shifted(int newNumber, long now) {
-		previous = island;
-		island = null;
-		number = newNumber;
+		previous = number;
+		point(newNumber, Islands.box(newNumber));
+		seenAt = now;
 		shiftedAt = now;
-		arrived = false;
 	}
 
-	/** Takes the result of a scan, null if no island was seen. Returns true if a known place changed. */
-	public boolean scanned(Box found, Loaded loaded, long now) {
-		if (number != 0 && now - shiftedAt > ACTIVE_MS) {
-			number = 0;
-		}
-
-		if (found != null && previous != null && now - shiftedAt < SETTLE_MS && found.sameIsland(previous)) {
-			return false;
-		}
+	/** Takes the result of a scan, null if no Echo Sculk was seen. */
+	public void scanned(Box found, Loaded loaded, long now) {
+		boolean settling = now - shiftedAt < SETTLE_MS;
 
 		if (found == null) {
-			// Gone if we can see the place, or if it must have moved by now.
-			if (island != null && (loaded.at(island.centerX(), island.centerZ()) || now - seenAt > ACTIVE_MS)) {
-				island = null;
-				arrived = false;
+			// Gone if we can see the place, or if the echo has moved on since.
+			if (island != null && !settling
+					&& (loaded.at(island.centerX(), island.centerZ()) || movedSince(seenAt, now))) {
+				point(0, null);
 			}
 
-			// Too far away to see, but its place is known.
-			Box place = known.get(number);
-
-			if (island == null && place != null && !loaded.at(place.centerX(), place.centerZ())) {
-				island = place;
-				seenAt = shiftedAt;
-			}
-
-			return false;
+			return;
 		}
 
-		if (island != null && island.sameIsland(found)) {
-			island = island.union(found);
-		} else {
-			// It moved without a message we heard, so the number is out of date.
-			if (now - shiftedAt > NAMED_MS) {
-				number = 0;
-			}
+		int foundNumber = Islands.numberOf(found);
 
-			island = found;
-			arrived = false;
+		if (settling && foundNumber == previous) {
+			return;
+		}
+
+		if (island == null || foundNumber != number) {
+			// An island that is not in the list is still shown, at the blocks that were found.
+			point(foundNumber, foundNumber == 0 ? found : Islands.box(foundNumber));
 		}
 
 		seenAt = now;
+	}
 
-		if (number != 0 && now - shiftedAt >= SETTLE_MS && now - shiftedAt <= NAMED_MS
-				&& !island.equals(known.get(number))) {
-			known.put(number, island);
-			return true;
+	private void point(int newNumber, Box newIsland) {
+		number = newNumber;
+		island = newIsland;
+		arrived = false;
+	}
+
+	private boolean movedSince(long then, long now) {
+		if (!timeKnown(now)) {
+			return now - then > CYCLE_MS;
 		}
 
-		return false;
+		// A few seconds late, because a message may be on its way.
+		return Math.floorDiv(now - 5_000 - shiftedAt, CYCLE_MS) > Math.floorDiv(then - shiftedAt, CYCLE_MS);
+	}
+
+	private boolean timeKnown(long now) {
+		return shiftedAt != 0 && now >= shiftedAt && now - shiftedAt < FORGET_MS;
 	}
 
 	/** Updates whether the player is there. */
@@ -117,12 +108,26 @@ public final class Tracker {
 		return arrived ? null : island;
 	}
 
-	/** The number of the active island if it was announced but its place is not known, otherwise 0. */
-	public int unknownIsland(long now) {
-		return island == null && now - shiftedAt >= SETTLE_MS ? number : 0;
+	/** The number of the active island, or 0 if it is not known. */
+	public int number() {
+		return number;
 	}
 
 	public String name() {
 		return number == 0 ? "Echo Mine" : "Echo " + number;
+	}
+
+	/**
+	 * Time until the echo moves, such as "2:05". With a "~" if it is counted on from an older message,
+	 * and empty if there was none.
+	 */
+	public String timeLeft(long now) {
+		if (!timeKnown(now)) {
+			return "";
+		}
+
+		long passed = now - shiftedAt;
+		long seconds = Math.min(240, Math.ceilDiv(CYCLE_MS - passed % CYCLE_MS, 1000L));
+		return (passed < CYCLE_MS ? "" : "~") + seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
 	}
 }

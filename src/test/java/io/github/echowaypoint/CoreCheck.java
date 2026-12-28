@@ -2,21 +2,17 @@ package io.github.echowaypoint;
 
 import io.github.echowaypoint.core.Box;
 import io.github.echowaypoint.core.IslandFinder;
+import io.github.echowaypoint.core.Islands;
 import io.github.echowaypoint.core.ShiftMessage;
 import io.github.echowaypoint.core.Tracker;
 import io.github.echowaypoint.core.Versions;
-import java.util.HashMap;
-import java.util.Map;
 
 /** Dependency-free checks, run by "gradle build". */
 public final class CoreCheck {
-	private static final Box EIGHT = new Box(100, 20, 100, 139, 29, 139);
-	private static final Box NINE = new Box(100, 20, 160, 139, 29, 199);
-	private static final Box TEN = new Box(160, 20, 160, 199, 29, 199);
-
 	public static void main(String[] args) {
 		messages();
 		finder();
+		islands();
 		tracker();
 		check(Versions.isNewer("1.10.0", "1.9.2") && !Versions.isNewer("1.0.0", "1.0.0") && !Versions.isNewer("x", "1"));
 		System.out.println("Core checks passed");
@@ -51,61 +47,81 @@ public final class CoreCheck {
 		}
 	}
 
+	private static void islands() {
+		// Saved by version 1.1.0 on Minebounds.
+		equal(Islands.box(6), new Box(54, -40, -170, 90, 11, -134));
+		equal(Islands.box(7), new Box(124, -40, -170, 160, 11, -134));
+		equal(Islands.box(11), new Box(124, -40, -100, 160, 11, -64));
+		equal(Islands.box(12), new Box(194, -40, -100, 230, 11, -64));
+		equal(Islands.box(14), new Box(54, -40, -30, 90, 11, 6));
+		// 1.1.0 only saw the edge of these.
+		equal(Islands.numberOf(new Box(124, -40, -208, 160, 11, -204)), 3);
+		equal(Islands.numberOf(new Box(194, -40, -208, 230, 11, -204)), 4);
+		equal(Islands.numberOf(new Box(300, 0, 0, 310, 0, 10)), 0);
+		check(Islands.box(0) == null && Islands.box(17) == null);
+	}
+
 	private static void tracker() {
-		Map<Integer, Box> known = new HashMap<>();
-		Tracker tracker = new Tracker(known);
+		Tracker tracker = new Tracker(0);
 		Tracker.Loaded all = (x, z) -> true;
 		Tracker.Loaded none = (x, z) -> false;
+		Box six = Islands.box(6);
+		Box seven = Islands.box(7);
 		long now = 1_000_000_000L;
 
-		tracker.scanned(EIGHT, all, now);
-		equal(tracker.target(), EIGHT);
+		// Found by its blocks alone, even when half of it is mined. The time is not known.
+		tracker.scanned(new Box(54, -40, -170, 70, 5, -134), all, now);
+		equal(tracker.target(), six);
+		equal(tracker.name(), "Echo 6");
+		equal(tracker.timeLeft(now), "");
+
+		// Hidden at the edge, still hidden after a few steps off, back when sent to the entrance.
+		tracker.moved(52, 12, -150);
+		check(tracker.target() == null);
+		tracker.moved(44, 12, -150);
+		check(tracker.target() == null);
+		tracker.moved(107, 23, 59);
+		equal(tracker.target(), six);
+		tracker.moved(70, 12, -150);
+
+		// It moves. The old blocks are still there at first.
+		tracker.shifted(7, now += 1_000);
+		equal(tracker.target(), seven);
+		tracker.scanned(six, all, now + 1_000);
+		tracker.scanned(null, all, now + 2_000);
+		equal(tracker.target(), seven);
+		equal(tracker.timeLeft(now), "4:00");
+		equal(tracker.timeLeft(now + 115_220), "2:05");
+		equal(tracker.timeLeft(now + 240_219), "0:01");
+		// Counted on without a message.
+		equal(tracker.timeLeft(now + 3 * 240_220 + 10_220), "~3:50");
+		equal(tracker.timeLeft(now + 7 * 60 * 60_000L), "");
+		equal(tracker.timeLeft(now - 1), "");
+
+		// Too far away to see: kept until the echo must have moved.
+		tracker.scanned(null, none, now + 200_000);
+		equal(tracker.target(), seven);
+		tracker.scanned(null, none, now + 246_000);
+		check(tracker.target() == null);
 		equal(tracker.name(), "Echo Mine");
 
-		// Hidden at the edge, still hidden after a few steps off, back after a fall.
-		tracker.moved(98, 30, 120);
-		check(tracker.target() == null);
-		tracker.moved(90, 30, 120);
-		check(tracker.target() == null);
-		tracker.moved(98, 5, 120);
-		equal(tracker.target(), EIGHT);
-		tracker.moved(120, 30, 120);
-
-		// Mining shrinks what is seen, but it stays the same island.
-		tracker.scanned(new Box(100, 20, 100, 110, 25, 139), all, now += 1_000);
-		check(tracker.target() == null);
-
-		// It moves. The old blocks are still there at first and are not learned as island 9.
-		tracker.shifted(9, now += 1_000);
-		check(!tracker.scanned(EIGHT, all, now += 1_000) && tracker.target() == null);
-		check(!tracker.scanned(NINE, all, now += 1_000));
-		equal(tracker.target(), NINE);
-		equal(tracker.name(), "Echo 9");
-		check(tracker.scanned(NINE, all, now += 2_000));
-		equal(known, Map.of(9, NINE));
-
-		// Too far away to see: kept for as long as it can be active.
-		tracker.scanned(null, none, now += 60_000);
-		equal(tracker.target(), NINE);
-		tracker.scanned(null, none, now += 260_000);
-		check(tracker.target() == null);
-
-		// Announced but never seen before, then one whose place is known.
-		tracker.shifted(10, now += 1_000);
-		tracker.scanned(null, none, now += 4_000);
-		equal(tracker.unknownIsland(now), 10);
-		tracker.shifted(9, now += 1_000);
-		tracker.scanned(null, none, now += 4_000);
-		equal(tracker.target(), NINE);
-		equal(tracker.unknownIsland(now), 0);
 		// Close enough to look, and it is not there.
-		tracker.scanned(null, all, now += 1_000);
+		tracker.shifted(9, now += 480_440);
+		tracker.scanned(null, all, now + 4_000);
 		check(tracker.target() == null);
 
-		// Found long after the last message: the old number is dropped and nothing is learned.
-		check(!tracker.scanned(TEN, all, now += 60_000));
-		equal(tracker.name(), "Echo Mine");
-		equal(known, Map.of(9, NINE));
+		// The time is kept in another world and after a restart.
+		tracker.reset();
+		equal(tracker.timeLeft(now + 60_220), "3:00");
+		equal(new Tracker(now).timeLeft(now + 60_220), "3:00");
+
+		// The moves in a game log of 2026-12-28, in seconds after 11:26:49.
+		Tracker log = new Tracker(now);
+
+		for (int move : new int[] {240, 480, 720, 1201, 1441, 2402, 2642, 2882, 7687, 7927, 8167, 8648, 8888, 9128, 9368, 9608, 9849}) {
+			String left = log.timeLeft(now + move * 1000L + 1_500);
+			check(left.equals("~4:00") || left.startsWith("~3:5"));
+		}
 	}
 
 	private static void equal(Object actual, Object expected) {

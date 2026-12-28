@@ -33,25 +33,33 @@ public final class EchoWaypointClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		config = WaypointConfig.load();
-		tracker = new Tracker(config.islands);
+		tracker = new Tracker(config.lastShift);
 
 		// Every launch, with no setting to turn it off. The result is shown once you join a world.
 		AutoUpdater.start();
 
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("echowaypoint", "waypoint"), new WaypointRenderer());
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("echowaypoint", "timer"), new TimerHUDRenderer());
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("echowaypoint", "main"));
 		KeyMapping toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.echowaypoint.toggle", InputConstants.KEY_V, category));
+		KeyMapping settings = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.echowaypoint.settings", InputConstants.KEY_Z, category));
 
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			int island = overlay ? 0 : ShiftMessage.activeIsland(message.getString());
 
 			if (island != 0) {
-				tracker.shifted(island, System.currentTimeMillis());
+				config.lastShift = System.currentTimeMillis();
+				config.save();
+				tracker.shifted(island, config.lastShift);
 			}
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (settings.consumeClick()) {
+				client.gui.setScreen(new WaypointConfigScreen());
+			}
+
 			while (toggle.consumeClick()) {
 				config.enabled = !config.enabled;
 				config.save();
@@ -91,9 +99,8 @@ public final class EchoWaypointClient implements ClientModInitializer {
 			return;
 		}
 
-		if (++ticks % SCAN_TICKS == 0
-				&& tracker.scanned(IslandScanner.scan(level), (x, z) -> IslandScanner.loaded(level, x, z), System.currentTimeMillis())) {
-			config.save();
+		if (++ticks % SCAN_TICKS == 0) {
+			tracker.scanned(IslandScanner.scan(level), (x, z) -> IslandScanner.loaded(level, x, z), System.currentTimeMillis());
 		}
 
 		tracker.moved(client.player.getX(), client.player.getY(), client.player.getZ());

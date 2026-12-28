@@ -35,15 +35,6 @@ public final class WaypointRenderer implements HudElement {
 		if (island != null) {
 			last = place(client, island, graphics.guiWidth(), graphics.guiHeight());
 			draw(graphics, client.font, last);
-			return;
-		}
-
-		int unknown = EchoWaypointClient.tracker.unknownIsland(System.currentTimeMillis());
-
-		if (unknown != 0) {
-			String text = "Echo " + unknown + " is active. Get closer to find it.";
-			graphics.text(client.font, text, (graphics.guiWidth() - client.font.width(text)) / 2, 60,
-					EchoWaypointClient.config.argb(), true);
 		}
 	}
 
