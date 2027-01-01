@@ -29,7 +29,8 @@ public final class TimerHUDRenderer implements HudElement {
 		last = List.of();
 
 		// The settings screen draws it itself, on top of the blurred game.
-		if (EchoWaypointClient.inside && !(Minecraft.getInstance().gui.screen() instanceof WaypointConfigScreen)) {
+		if (EchoWaypointClient.inside && !(Minecraft.getInstance().gui.screen() instanceof WaypointConfigScreen)
+				&& !MenuHook.moving()) {
 			extract(graphics);
 		}
 	}

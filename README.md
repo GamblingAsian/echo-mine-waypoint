@@ -22,6 +22,8 @@ Both keys can be changed under **Options > Controls**. The color is `color` in `
 The waypoint only shows while you are down in the Echo Mine's cave. It comes back if you fall or walk more
 than 16 blocks away from the active island.
 
+All settings are also in the [MineBounds Mod Menu](https://github.com/GamblingAsian/minebounds-mod-menu) (F8), if you have that mod.
+
 ## Timer
 
 The echo moves every 4 minutes. The timer starts at the server's chat message and counts on from there, also
