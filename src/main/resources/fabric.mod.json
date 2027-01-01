@@ -6,7 +6,8 @@
   "description": "Points to the active Echo Mine island on Minebounds until you get there.",
   "environment": "client",
   "entrypoints": {
-    "client": ["io.github.echowaypoint.EchoWaypointClient"]
+    "client": ["io.github.echowaypoint.EchoWaypointClient"],
+    "gamblingasian:menu": ["io.github.echowaypoint.MenuEntry"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
